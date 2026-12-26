@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Dart constructor and record grammar regressions", () => {
   let editor;
 
@@ -10,26 +12,30 @@ describe("Dart constructor and record grammar regressions", () => {
 
   async function parse(text) {
     editor.setText(text);
-    expect(await editor.whenGrammarSettled()).toBe(true);
+    assert.equal(await editor.whenGrammarSettled(), true);
     return editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent);
   }
 
   it("parses primary constructors and scopes their named constructor", async () => {
     const root = await parse("class Point.named(final int x, final int y);\n");
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("primary_constructor").length).toBe(1);
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("primary_constructor").length, 1);
     const column = editor.lineTextForBufferRow(0).indexOf("named");
-    expect(editor.scopeDescriptorForBufferPosition([0, column]).getScopesArray()).toContain(
-      "support.type.dart",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([0, column])
+        .getScopesArray()
+        .includes("support.type.dart"),
     );
   });
 
   it("parses concise constructors and reparses an edited primary constructor", async () => {
     const root = await parse("class C { const new(); new named(this.x); }\n");
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("constant_constructor_signature").length).toBe(1);
-    expect(root.descendantsOfType("constructor_signature").length).toBe(1);
-    expect(root.descendantsOfType("constructor_signature")[0].childForFieldName("name").text).toBe(
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("constant_constructor_signature").length, 1);
+    assert.equal(root.descendantsOfType("constructor_signature").length, 1);
+    assert.equal(
+      root.descendantsOfType("constructor_signature")[0].childForFieldName("name").text,
       "named",
     );
 
@@ -43,19 +49,20 @@ describe("Dart constructor and record grammar regressions", () => {
       ],
       ", var int y",
     );
-    expect(await editor.whenGrammarSettled()).toBe(true);
-    expect(editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent).hasError).toBe(
+    assert.equal(await editor.whenGrammarSettled(), true);
+    assert.equal(
+      editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent).hasError,
       false,
     );
     editor.undo();
-    expect(await editor.whenGrammarSettled()).toBe(true);
-    expect(editor.getText()).toBe("class Point(var int x);\n");
+    assert.equal(await editor.whenGrammarSettled(), true);
+    assert.equal(editor.getText(), "class Point(var int x);\n");
   });
 
   it("keeps relational call arguments separate from record type syntax", async () => {
     const root = await parse("void run() { accept(a < (b), c > .zero()); }\n");
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("record_type").length).toBe(0);
-    expect(root.descendantsOfType("relational_expression").length).toBe(2);
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("record_type").length, 0);
+    assert.equal(root.descendantsOfType("relational_expression").length, 2);
   });
 });

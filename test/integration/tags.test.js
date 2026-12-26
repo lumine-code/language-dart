@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("Dart symbol queries", () => {
@@ -5,7 +7,7 @@ describe("Dart symbol queries", () => {
   let editor;
 
   beforeEach(async () => {
-    const pack = await lumine.packages.activatePackage(path.resolve(__dirname, ".."));
+    const pack = await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     grammar = pack.grammars.find(({ scopeName }) => scopeName === "source.dart");
   });
 
@@ -17,7 +19,7 @@ describe("Dart symbol queries", () => {
     editor.setText(source);
     await editor.whenGrammarSettled();
     const root = editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent);
-    expect(root.hasError).toBe(false);
+    assert.equal(root.hasError, false);
     const groups = await editor.getGrammarQueryCaptureGroups("tagsQuery");
     return groups.find((group) => group.grammar === grammar).captures;
   }
@@ -40,25 +42,29 @@ describe("Dart symbol queries", () => {
         "}",
       ].join("\n"),
     );
-    expect(
+    assert.deepEqual(
       result.filter(({ name }) => name === "reference.call").map(({ node }) => node.text),
-    ).toEqual([
-      "direct",
-      "factory",
-      "method",
-      "nullable",
-      "asserted",
-      "generic",
-      "first",
-      "second",
-      "conditional",
-      "callback",
-      "member",
-    ]);
-    expect(result.filter(({ name }) => name === "reference.class").length).toBe(1);
-    expect(result.filter(({ name }) => name === "definition.function").length).toBe(1);
-    expect(result.filter(({ name }) => name === "name").map(({ node }) => node.text)).not.toContain(
-      "argument",
+      [
+        "direct",
+        "factory",
+        "method",
+        "nullable",
+        "asserted",
+        "generic",
+        "first",
+        "second",
+        "conditional",
+        "callback",
+        "member",
+      ],
+    );
+    assert.equal(result.filter(({ name }) => name === "reference.class").length, 1);
+    assert.equal(result.filter(({ name }) => name === "definition.function").length, 1);
+    assert.ok(
+      !result
+        .filter(({ name }) => name === "name")
+        .map(({ node }) => node.text)
+        .includes("argument"),
     );
   });
 
@@ -70,22 +76,23 @@ describe("Dart symbol queries", () => {
     const parser = grammar.createParser(await grammar.getLanguage());
     const tree = await parser.parse(source);
     try {
-      expect(tree.rootNode.hasError).toBe(false);
+      assert.equal(tree.rootNode.hasError, false);
       const start = source.indexOf("method1500");
       const local = query.captures(tree.rootNode, {
         startPosition: { row: 0, column: start },
         endPosition: { row: 0, column: start + 12 },
       });
-      expect(local.length).toBeLessThanOrEqual(24);
-      expect(
+      assert.ok(local.length <= 24);
+      assert.equal(
         local.every(({ node }) => node.startIndex >= start && node.startIndex < start + 12),
-      ).toBe(true);
-      expect(query.didExceedMatchLimit()).toBe(false);
+        true,
+      );
+      assert.equal(query.didExceedMatchLimit(), false);
     } finally {
       parser.close();
     }
     const result = await captures(source);
-    expect(result.filter(({ name }) => name === "reference.call").length).toBe(size);
-    expect(result.filter(({ name }) => name === "name").length).toBe(size + 1);
+    assert.equal(result.filter(({ name }) => name === "reference.call").length, size);
+    assert.equal(result.filter(({ name }) => name === "name").length, size + 1);
   });
 });

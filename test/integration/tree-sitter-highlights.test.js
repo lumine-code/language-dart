@@ -1,8 +1,10 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const { Point } = require("lumine");
 
-const HIGHLIGHTS_PATH = path.join(__dirname, "..", "grammars", "dart-highlights.scm");
+const HIGHLIGHTS_PATH = path.join(__dirname, "../..", "grammars", "dart-highlights.scm");
 
 describe("Dart Tree-sitter highlights", () => {
   let editor;
@@ -30,13 +32,14 @@ describe("Dart Tree-sitter highlights", () => {
   }
 
   function expectLocalTile(captures) {
-    expect(captures.length).toBeLessThanOrEqual(24);
-    expect(
+    assert.ok(captures.length <= 24);
+    assert.equal(
       captures.every(
         (capture) =>
           capture.node.startPosition.row >= 3000 && capture.node.startPosition.row < 3006,
       ),
-    ).toBe(true);
+      true,
+    );
   }
 
   it("keeps type arguments and parameters scoped with leaf delimiters", async () => {
@@ -46,17 +49,17 @@ describe("Dart Tree-sitter highlights", () => {
       const column = editor.lineTextForBufferRow(row).indexOf(text);
       return editor.scopeDescriptorForBufferPosition([row, column]).getScopesArray();
     };
-    expect(scopesAt(0, "<")).toContain(
-      "punctuation.definition.type-parameters.begin.bracket.angle.dart",
+    assert.ok(
+      scopesAt(0, "<").includes("punctuation.definition.type-parameters.begin.bracket.angle.dart"),
     );
-    expect(scopesAt(0, ">")).toContain(
-      "punctuation.definition.type-parameters.end.bracket.angle.dart",
+    assert.ok(
+      scopesAt(0, ">").includes("punctuation.definition.type-parameters.end.bracket.angle.dart"),
     );
-    expect(scopesAt(1, "<")).toContain(
-      "punctuation.definition.type-arguments.begin.bracket.angle.dart",
+    assert.ok(
+      scopesAt(1, "<").includes("punctuation.definition.type-arguments.begin.bracket.angle.dart"),
     );
-    expect(scopesAt(1, ">")).toContain(
-      "punctuation.definition.type-arguments.end.bracket.angle.dart",
+    assert.ok(
+      scopesAt(1, ">").includes("punctuation.definition.type-arguments.end.bracket.angle.dart"),
     );
   });
 
@@ -76,15 +79,17 @@ describe("Dart Tree-sitter highlights", () => {
       for (let index = 0; index <= occurrence; index++) column = line.indexOf(text, column + 1);
       return editor.scopeDescriptorForBufferPosition([row, column]).getScopesArray();
     };
-    expect(scopesAt(1, "functionCall")).toContain("entity.name.function.dart");
-    expect(scopesAt(2, "method")).toContain("entity.name.function.dart");
-    expect(scopesAt(3, "property")).not.toContain("entity.name.function.dart");
-    expect(scopesAt(3, "method")).toContain("entity.name.function.dart");
+    assert.ok(scopesAt(1, "functionCall").includes("entity.name.function.dart"));
+    assert.ok(scopesAt(2, "method").includes("entity.name.function.dart"));
+    assert.ok(!scopesAt(3, "property").includes("entity.name.function.dart"));
+    assert.ok(scopesAt(3, "method").includes("entity.name.function.dart"));
 
     const query = fs.readFileSync(HIGHLIGHTS_PATH, "utf8");
-    expect(query).not.toMatch(/\)\s*\.\s*\(selector/);
-    expect(query).not.toMatch(/\)\s*\(selector\s+\(argument_part/);
-    expect(query).toContain('(#is? test.typeAt "nextNamedSibling.firstNamedChild argument_part")');
+    assert.doesNotMatch(query, /\)\s*\.\s*\(selector/);
+    assert.doesNotMatch(query, /\)\s*\(selector\s+\(argument_part/);
+    assert.ok(
+      query.includes('(#is? test.typeAt "nextNamedSibling.firstNamedChild argument_part")'),
+    );
   });
 
   it("keeps large type parents leaf-rooted and tile captures local", async () => {
@@ -106,9 +111,9 @@ describe("Dart Tree-sitter highlights", () => {
     expectLocalTile(await rawCaptures(3000, 3006));
 
     const query = fs.readFileSync(HIGHLIGHTS_PATH, "utf8");
-    expect(query).toContain("(#is? test.childOfType type_arguments)");
-    expect(query).toContain("(#is? test.childOfType type_parameters)");
-    expect(query).not.toMatch(/\((?:type_arguments|type_parameters)\s+"[<>]"/);
+    assert.ok(query.includes("(#is? test.childOfType type_arguments)"));
+    assert.ok(query.includes("(#is? test.childOfType type_parameters)"));
+    assert.doesNotMatch(query, /\((?:type_arguments|type_parameters)\s+"[<>]"/);
   });
 
   it("keeps object and record pattern fields local", async () => {
@@ -124,8 +129,8 @@ describe("Dart Tree-sitter highlights", () => {
       const column = editor.lineTextForBufferRow(row).indexOf(text);
       return editor.scopeDescriptorForBufferPosition([row, column]).getScopesArray();
     };
-    expect(scopesAt(1, "field")).toContain("variable.other.member.dart");
-    expect(scopesAt(2, "name")).toContain("variable.other.member.dart");
+    assert.ok(scopesAt(1, "field").includes("variable.other.member.dart"));
+    assert.ok(scopesAt(2, "name").includes("variable.other.member.dart"));
 
     const objectLines = ["void main() {", "  for (var Record("];
     for (let index = 0; index < 6000; index++) {
@@ -134,14 +139,15 @@ describe("Dart Tree-sitter highlights", () => {
     objectLines.push("  ) in values) {}", "}");
     await setUp(objectLines.join("\r\n"));
     let root = editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent);
-    expect(root.hasError).toBe(false);
+    assert.equal(root.hasError, false);
     let captures = await rawCaptures(3000, 3006);
-    expect(captures.length).toBeLessThanOrEqual(64);
-    expect(
+    assert.ok(captures.length <= 64);
+    assert.equal(
       captures
         .filter(({ name }) => name === "variable.other.member.dart")
         .every(({ node }) => node.startPosition.row >= 3000 && node.startPosition.row < 3006),
-    ).toBe(true);
+      true,
+    );
 
     const recordLines = ["void main() {", "  var ("];
     for (let index = 0; index < 6000; index++) {
@@ -151,17 +157,18 @@ describe("Dart Tree-sitter highlights", () => {
     editor.setText(recordLines.join("\r\n"));
     await editor.getBuffer().languageMode.atTransactionEnd();
     root = editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent);
-    expect(root.hasError).toBe(false);
+    assert.equal(root.hasError, false);
     captures = await rawCaptures(3000, 3006);
-    expect(captures.length).toBeLessThanOrEqual(64);
-    expect(
+    assert.ok(captures.length <= 64);
+    assert.equal(
       captures
         .filter(({ name }) => name === "variable.other.member.dart")
         .every(({ node }) => node.startPosition.row >= 3000 && node.startPosition.row < 3006),
-    ).toBe(true);
+      true,
+    );
 
     const query = fs.readFileSync(HIGHLIGHTS_PATH, "utf8");
-    expect(query).not.toMatch(/\((?:object_pattern|record_pattern)\s+\(identifier\)/);
-    expect(query).toContain('(#is? test.childOfType "object_pattern record_pattern")');
+    assert.doesNotMatch(query, /\((?:object_pattern|record_pattern)\s+\(identifier\)/);
+    assert.ok(query.includes('(#is? test.childOfType "object_pattern record_pattern")'));
   });
 });
